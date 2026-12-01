@@ -1,3 +1,75 @@
+// ---- Подготовка формы: подсветка выбранного, счётчик, список неотвеченных ----
+const form = document.getElementById('quiz-form');
+const submitButton = document.getElementById('submit-button');
+const questionEls = Array.from(form.querySelectorAll('.question'));
+questionEls.forEach((q, i) => { q.id = `question-${i + 1}`; });
+
+const counter = document.createElement('div');
+counter.className = 'quiz-counter';
+counter.setAttribute('aria-live', 'polite');
+document.body.appendChild(counter);
+
+const warning = document.createElement('div');
+warning.className = 'quiz-warning hidden';
+warning.setAttribute('role', 'alert');
+submitButton.parentNode.insertBefore(warning, submitButton);
+
+function scrollToQuestion(q) {
+    q.scrollIntoView({ behavior: 'smooth', block: 'center' });
+}
+
+function updateCounter() {
+    const answered = questionEls.filter((q) => q.querySelector('input[type="radio"]:checked')).length;
+    counter.textContent = `Отвечено: ${answered} из ${questionEls.length}`;
+    counter.classList.toggle('is-complete', answered === questionEls.length);
+}
+
+function renderWarning() {
+    const missing = questionEls.filter((q) => q.classList.contains('unanswered'));
+    if (missing.length === 0) {
+        warning.classList.add('hidden');
+        return;
+    }
+    warning.textContent = missing.length === 1 ? 'Вы не ответили на вопрос:' : 'Вы не ответили на вопросы:';
+    missing.forEach((q) => {
+        const link = document.createElement('a');
+        link.href = `#${q.id}`;
+        link.className = 'q-link';
+        link.textContent = String(questionEls.indexOf(q) + 1);
+        link.addEventListener('click', (e) => {
+            e.preventDefault();
+            scrollToQuestion(q);
+        });
+        warning.appendChild(link);
+    });
+    warning.classList.remove('hidden');
+}
+
+function showUnanswered(list) {
+    list.forEach((q) => q.classList.add('unanswered'));
+    renderWarning();
+    scrollToQuestion(list[0]);
+}
+
+function syncSelected(question) {
+    question.querySelectorAll('label').forEach((label) => {
+        const input = label.querySelector('input[type="radio"]');
+        label.classList.toggle('is-selected', !!input && input.checked);
+    });
+}
+
+form.addEventListener('change', (e) => {
+    if (!e.target.matches('input[type="radio"]')) return;
+    const question = e.target.closest('.question');
+    syncSelected(question);
+    question.classList.remove('unanswered');
+    updateCounter();
+    renderWarning();
+});
+
+questionEls.forEach(syncSelected);
+updateCounter();
+
 document.getElementById('submit-button').addEventListener('click', () => {
     const form = document.getElementById('quiz-form');
     const resultDiv = document.getElementById('result');
@@ -17,7 +89,7 @@ document.getElementById('submit-button').addEventListener('click', () => {
         return !question.querySelector('input[type="radio"]:checked');
     });
     if (unanswered.length > 0) {
-        alert(`Пожалуйста, ответьте на все вопросы. Осталось: ${unanswered.length}.`);
+        showUnanswered(unanswered);
         return;
     }
 
@@ -107,6 +179,11 @@ document.getElementById('submit-button').addEventListener('click', () => {
         radio.disabled = true;
     });
     document.getElementById('submit-button').disabled = true;
+
+    // Убираем счётчик и предупреждение, фиксируем состояние формы
+    counter.classList.add('hidden');
+    warning.classList.add('hidden');
+    form.classList.add('is-submitted');
 });
 
 document.getElementById('next-button').addEventListener('click', () => {
